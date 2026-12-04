@@ -1,10 +1,12 @@
-name: Build Windows EXE
+name: Build and Upload EXE
 
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - "v*"
+    inputs:
+      release_tag:
+        description: "已有 Release 的标签，例如 v1.0.0"
+        required: true
+        default: "v1.0.0"
 
 permissions:
   contents: write
@@ -14,32 +16,28 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: 下载源代码
+        uses: actions/checkout@v6
 
-      - name: Setup Python
+      - name: 安装 Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Install dependencies
+      - name: 安装依赖
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pyinstaller
+          python -m pip install -r requirements.txt pyinstaller
 
-      - name: Build EXE
+      - name: 打包 EXE
         run: |
-          pyinstaller --noconfirm --onefile --windowed --name PhotoMosaic PhotoMosaicAPP.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name PhotoMosaic PhotoMosaicAPP.py
 
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+      - name: 上传到已有 Release
+        uses: softprops/action-gh-release@v3
         with:
-          name: PhotoMosaic-Windows
-          path: dist/PhotoMosaic.exe
-
-      - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
+          tag_name: ${{ inputs.release_tag }}
           files: dist/PhotoMosaic.exe
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
