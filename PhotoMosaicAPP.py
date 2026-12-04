@@ -3,7 +3,7 @@ import random
 import threading
 import traceback
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from PIL import Image, ImageOps, ImageEnhance
 
@@ -12,6 +12,11 @@ IMAGE_EXTENSIONS = {
     ".jpg", ".jpeg", ".png", ".bmp",
     ".webp", ".tif", ".tiff", ".jfif"
 }
+
+# 修改这里即可更换 EXE 的启动密码
+APP_PASSWORD = "a1325423527"
+
+CONTACT_TEXT = "源代码、更多软件请联系微信a1325423527"
 
 
 class CancelledError(Exception):
@@ -76,6 +81,7 @@ def load_tiles(paths, tile_size, color_strength):
                     image = enhancer.enhance(1.0 + color_strength / 100)
 
                 image = image.copy()
+
                 tiles.append({
                     "image": image,
                     "color": average_color(image),
@@ -88,9 +94,17 @@ def load_tiles(paths, tile_size, color_strength):
     return tiles
 
 
-def choose_tile(tiles, target_color, usage, max_reuse,
-                previous_index, upper_index, avoid_neighbors,
-                randomize, rng):
+def choose_tile(
+    tiles,
+    target_color,
+    usage,
+    max_reuse,
+    previous_index,
+    upper_index,
+    avoid_neighbors,
+    randomize,
+    rng
+):
     candidates = []
 
     for index, tile in enumerate(tiles):
@@ -218,6 +232,7 @@ def create_mosaic(
                 )
 
                 blend_ratio = min(0.35, color_blend / 100)
+
                 tile_image = Image.blend(
                     tile_image,
                     overlay,
@@ -230,6 +245,7 @@ def create_mosaic(
             current_row[col] = selected
 
             completed += 1
+
             progress_callback(
                 completed / total * 100,
                 f"正在生成：{completed}/{total}"
@@ -238,12 +254,15 @@ def create_mosaic(
         previous_row, current_row = current_row, [-1] * columns
 
     output_dir = os.path.dirname(output_path)
+
     if output_dir:
         os.makedirs(output_dir, exist_ok=True)
 
     extension = os.path.splitext(output_path)[1].lower()
 
-    if extension not in {".jpg", ".jpeg", ".png", ".webp", ".bmp"}:
+    if extension not in {
+        ".jpg", ".jpeg", ".png", ".webp", ".bmp"
+    }:
         output_path += ".jpg"
         extension = ".jpg"
 
@@ -271,13 +290,16 @@ class MosaicApp:
     def __init__(self, root):
         self.root = root
         self.root.title("照片马赛克 / 照片拼贴工具")
-        self.root.geometry("760x620")
-        self.root.minsize(700, 560)
+
+        # 增大窗口，避免开始按钮被挤出窗口
+        self.root.geometry("1000x820")
+        self.root.minsize(900, 720)
 
         self.cancel_event = threading.Event()
 
         self.target_var = tk.StringVar()
         self.tiles_var = tk.StringVar()
+
         self.output_var = tk.StringVar(
             value=os.path.join(
                 os.getcwd(),
@@ -297,7 +319,15 @@ class MosaicApp:
         self.build_ui()
 
     def build_ui(self):
-        main = ttk.Frame(self.root, padding=16)
+        style = ttk.Style(self.root)
+
+        style.configure(
+            "LargeStart.TButton",
+            font=("Microsoft YaHei", 14, "bold"),
+            padding=(22, 12)
+        )
+
+        main = ttk.Frame(self.root, padding=24)
         main.pack(fill="both", expand=True)
 
         title = ttk.Label(
@@ -305,6 +335,7 @@ class MosaicApp:
             text="照片马赛克 / 照片拼贴工具",
             font=("Microsoft YaHei", 18, "bold")
         )
+
         title.pack(anchor="w", pady=(0, 16))
 
         self.add_path_row(
@@ -328,7 +359,12 @@ class MosaicApp:
             self.choose_output
         )
 
-        settings = ttk.LabelFrame(main, text="生成设置", padding=12)
+        settings = ttk.LabelFrame(
+            main,
+            text="生成设置",
+            padding=12
+        )
+
         settings.pack(fill="x", pady=12)
 
         self.add_number_row(
@@ -365,7 +401,12 @@ class MosaicApp:
             hint="0-30"
         )
 
-        options = ttk.LabelFrame(main, text="其他选项", padding=12)
+        options = ttk.LabelFrame(
+            main,
+            text="其他选项",
+            padding=12
+        )
+
         options.pack(fill="x", pady=4)
 
         ttk.Checkbutton(
@@ -395,6 +436,7 @@ class MosaicApp:
             foreground="#555555",
             wraplength=680
         )
+
         info.pack(anchor="w", pady=12)
 
         self.progress = ttk.Progressbar(
@@ -403,6 +445,7 @@ class MosaicApp:
             mode="determinate",
             maximum=100
         )
+
         self.progress.pack(fill="x", pady=(8, 4))
 
         self.status_label = ttk.Label(
@@ -410,6 +453,7 @@ class MosaicApp:
             text="请选择目标图片和照片素材文件夹。",
             foreground="#555555"
         )
+
         self.status_label.pack(anchor="w")
 
         buttons = ttk.Frame(main)
@@ -418,9 +462,14 @@ class MosaicApp:
         self.start_button = ttk.Button(
             buttons,
             text="开始生成",
-            command=self.start_generation
+            command=self.start_generation,
+            style="LargeStart.TButton"
         )
-        self.start_button.pack(side="left")
+
+        self.start_button.pack(
+            side="left",
+            ipadx=12
+        )
 
         self.cancel_button = ttk.Button(
             buttons,
@@ -428,9 +477,31 @@ class MosaicApp:
             command=self.cancel_generation,
             state="disabled"
         )
-        self.cancel_button.pack(side="left", padx=8)
 
-    def add_path_row(self, parent, label, variable, command):
+        self.cancel_button.pack(
+            side="left",
+            padx=8
+        )
+
+        contact = ttk.Label(
+            main,
+            text=CONTACT_TEXT,
+            font=("Microsoft YaHei", 14, "bold"),
+            foreground="#1f4e79"
+        )
+
+        contact.pack(
+            anchor="center",
+            pady=(8, 0)
+        )
+
+    def add_path_row(
+        self,
+        parent,
+        label,
+        variable,
+        command
+    ):
         row = ttk.Frame(parent)
         row.pack(fill="x", pady=5)
 
@@ -443,13 +514,20 @@ class MosaicApp:
         ttk.Entry(
             row,
             textvariable=variable
-        ).pack(side="left", fill="x", expand=True)
+        ).pack(
+            side="left",
+            fill="x",
+            expand=True
+        )
 
         ttk.Button(
             row,
             text="浏览",
             command=command
-        ).pack(side="left", padx=(8, 0))
+        ).pack(
+            side="left",
+            padx=(8, 0)
+        )
 
     def add_number_row(
         self,
@@ -476,6 +554,7 @@ class MosaicApp:
             textvariable=variable,
             width=10
         )
+
         spinbox.pack(side="left")
 
         if hint:
@@ -483,7 +562,10 @@ class MosaicApp:
                 row,
                 text=hint,
                 foreground="#666666"
-            ).pack(side="left", padx=8)
+            ).pack(
+                side="left",
+                padx=8
+            )
 
     def choose_target(self):
         path = filedialog.askopenfilename(
@@ -529,15 +611,24 @@ class MosaicApp:
         output_path = self.output_var.get().strip()
 
         if not os.path.isfile(target_path):
-            messagebox.showerror("错误", "请选择有效的目标大图。")
+            messagebox.showerror(
+                "错误",
+                "请选择有效的目标大图。"
+            )
             return
 
         if not os.path.isdir(tiles_folder):
-            messagebox.showerror("错误", "请选择有效的小照片文件夹。")
+            messagebox.showerror(
+                "错误",
+                "请选择有效的小照片文件夹。"
+            )
             return
 
         if not output_path:
-            messagebox.showerror("错误", "请选择输出文件位置。")
+            messagebox.showerror(
+                "错误",
+                "请选择输出文件位置。"
+            )
             return
 
         try:
@@ -547,25 +638,39 @@ class MosaicApp:
             color_blend = int(self.color_blend_var.get())
 
             if columns < 10 or columns > 300:
-                raise ValueError("列数必须在 10 到 300 之间。")
+                raise ValueError(
+                    "列数必须在 10 到 300 之间。"
+                )
 
             if tile_size < 16 or tile_size > 256:
-                raise ValueError("小图尺寸必须在 16 到 256 之间。")
+                raise ValueError(
+                    "小图尺寸必须在 16 到 256 之间。"
+                )
 
             if max_reuse < 0:
-                raise ValueError("最大重复次数不能小于 0。")
+                raise ValueError(
+                    "最大重复次数不能小于 0。"
+                )
 
             if color_blend < 0 or color_blend > 30:
-                raise ValueError("色彩融合强度必须在 0 到 30 之间。")
+                raise ValueError(
+                    "色彩融合强度必须在 0 到 30 之间。"
+                )
 
         except ValueError as error:
-            messagebox.showerror("参数错误", str(error))
+            messagebox.showerror(
+                "参数错误",
+                str(error)
+            )
             return
 
         self.start_button.config(state="disabled")
         self.cancel_button.config(state="normal")
         self.progress["value"] = 0
-        self.status_label.config(text="正在准备照片素材……")
+        self.status_label.config(
+            text="正在准备照片素材……"
+        )
+
         self.cancel_event.clear()
 
         thread = threading.Thread(
@@ -584,6 +689,7 @@ class MosaicApp:
             ),
             daemon=True
         )
+
         thread.start()
 
     def run_generation(
@@ -628,6 +734,7 @@ class MosaicApp:
 
         except Exception as error:
             traceback.print_exc()
+
             self.root.after(
                 0,
                 lambda: self.generation_failed(str(error))
@@ -668,15 +775,42 @@ class MosaicApp:
         self.start_button.config(state="normal")
         self.cancel_button.config(state="disabled")
         self.status_label.config(text="生成失败。")
-        messagebox.showerror("生成失败", error)
+
+        messagebox.showerror(
+            "生成失败",
+            error
+        )
 
     def cancel_generation(self):
         self.cancel_event.set()
-        self.status_label.config(text="正在取消，请稍候……")
+        self.status_label.config(
+            text="正在取消，请稍候……"
+        )
 
 
 def main():
     root = tk.Tk()
+
+    # 启动时先验证密码
+    root.withdraw()
+
+    password = simpledialog.askstring(
+        "启动验证",
+        "请输入密码\n提示：密码请联系微信号：a1325423527",
+        show="*",
+        parent=root
+    )
+
+    if password != APP_PASSWORD:
+        messagebox.showerror(
+            "无法启动",
+            "密码错误，程序将退出。\n"
+            "提示：密码请联系微信号：a1325423527",
+            parent=root
+        )
+
+        root.destroy()
+        return
 
     try:
         root.tk.call(
@@ -688,6 +822,14 @@ def main():
         pass
 
     MosaicApp(root)
+
+    # 默认最大化，确保开始生成按钮可见
+    try:
+        root.state("zoomed")
+    except tk.TclError:
+        pass
+
+    root.deiconify()
     root.mainloop()
 
 
